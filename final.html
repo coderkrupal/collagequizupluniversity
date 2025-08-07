@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="gu">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Quiz with Timer</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f2f2f2;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            /* Disable text selection */
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 40px auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+
+        .timer {
+            text-align: right;
+            font-weight: bold;
+            color: red;
+            margin-bottom: 10px;
+        }
+
+        .question {
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+
+        .options label {
+            display: block;
+            margin-bottom: 8px;
+            background: #f9f9f9;
+            padding: 8px;
+            border-radius: 5px;
+            cursor: pointer;
+            border: 1px solid #ccc;
+        }
+
+        .options input {
+            margin-right: 10px;
+        }
+
+        .btns {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+        }
+
+        button {
+            background: #007BFF;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #0056b3;
+        }
+
+        .result {
+            margin-top: 20px;
+            font-weight: bold;
+            color: green;
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container" style="text-align:center;">
+        <button onclick="showStudent()">Student Panel</button>
+        <button onclick="authenticateTeacher()">Teacher Panel</button>
+    </div>
+
+    <!-- TEACHER PANEL -->
+    <div class="container" id="teacher-panel">
+        <h1>Add Quiz Questions (Teacher Panel)</h1>
+        <div>
+            <label>Question:</label><br>
+            <textarea id="new-question" rows="3" style="width:100%"></textarea><br><br>
+            <label>Options:</label><br>
+            <input type="text" id="opt0" placeholder="Option 1" style="width:100%"><br><br>
+            <input type="text" id="opt1" placeholder="Option 2" style="width:100%"><br><br>
+            <input type="text" id="opt2" placeholder="Option 3" style="width:100%"><br><br>
+            <input type="text" id="opt3" placeholder="Option 4" style="width:100%"><br><br>
+            <label>Correct Answer (0-3):</label><br>
+            <input type="number" id="correct-answer" min="0" max="3" style="width:100%"><br><br>
+            <label>Marks for this Question:</label><br>
+            <input type="number" id="question-marks" min="1" style="width:100%"><br><br>
+            <button onclick="addQuestion()">Add Question</button>
+            <div id="add-msg" style="color:green; margin-top:10px;"></div>
+        </div>
+        <button onclick="viewRegistered()">View Registered Students</button>
+        <button onclick="viewResults()">View Quiz Results</button>
+        <button onclick="downloadCSV()">Download Results as CSV</button>
+        <div id="results-list" style="margin-top:10px;"></div>
+        <div id="student-list" style="margin-top:10px;"></div>
+
+    </div>
+
+    <!-- STUDENT LOGIN PANEL -->
+    <div class="container" id="login-panel">
+        <h1>Student Login</h1>
+        <label>Student Name:</label><br>
+        <input type="text" id="name" placeholder="Enter Your Name" style="width:100%;"><br><br>
+        <label>Enrollment Number:</label><br>
+        <input type="text" id="enroll" placeholder="Enter Enrollment Number" style="width:100%;"><br><br>
+        <label>College Email ID:</label><br>
+        <input type="email" id="email" placeholder="Enter College Email" style="width:100%;"><br><br>
+        <button onclick="loginStudent()">Login</button>
+        <div id="login-msg" style="color:red; margin-top:10px;"></div>
+    </div>
+
+
+    <!-- STUDENT PANEL -->
+    <div class="container" id="student-panel">
+        <h1>Secure Quiz</h1>
+        <div class="timer">Time Left: <span id="time">02:00</span></div>
+        <div id="quiz-container"></div>
+        <div class="btns">
+            <button onclick="prevQuestion()">Previous</button>
+            <button onclick="nextQuestion()">Next</button>
+        </div>
+        <div style="text-align:center; margin-top:10px;" id="submit-container">
+            <button onclick="submitQuiz()" id="submit-btn">Submit Quiz</button>
+        </div>
+
+        <div id="result" class="result"></div>
+    </div>
+
+
+
+
+    <script>
+
+        function loginStudent() {
+            const name = document.getElementById("name").value.trim();
+            const enroll = document.getElementById("enroll").value.trim();
+            const email = document.getElementById("email").value.trim();
+            const loginMsg = document.getElementById("login-msg");
+
+            if (!name || !enroll || !email) {
+                loginMsg.textContent = "Please fill in all fields.";
+                return;
+            }
+
+
+            const emailPattern = /^[0-9]{12}\.[a-z]+@upluniversity\.ac\.in$/;
+            if (!emailPattern.test(email)) {
+                loginMsg.textContent = "Invalid email format. Use your college email (e.g., 230102103005.name@upluniversity.ac.in)";
+                return;
+            }
+
+            let students = JSON.parse(localStorage.getItem("students")) || [];
+
+            const alreadyExists = students.some(s => s.enroll === enroll || s.email === email);
+            if (alreadyExists) {
+                loginMsg.textContent = "You have already registered or email/enrollment number is duplicate.";
+                return;
+            }
+
+            if (students.length >= 70) {
+                loginMsg.textContent = "Class strength full. You cannot participate.";
+                return;
+            }
+
+            students.push({ name, enroll, email });
+            localStorage.setItem("students", JSON.stringify(students));
+
+            localStorage.setItem("currentStudent", JSON.stringify({ name, enroll }));
+
+            loginMsg.style.color = "green";
+            loginMsg.textContent = "Login successful! Starting quiz...";
+
+            setTimeout(() => {
+                document.getElementById("login-panel").style.display = "none";
+                document.getElementById("student-panel").style.display = "block";
+                loadQuestion();
+            }, 1000);
+        }
+
+
+
+
+        // Questions Array
+
+        let quizSubmitted = false;
+
+
+
+        let quizData = [
+            {
+                question: "HTML nu full form shu chhe?",
+                options: ["Hyper Trainer Marking Language", "Hyper Text Markup Language", "High Text Marking Language", "Hyper Tool Multi Language"],
+                answer: 1
+            },
+            {
+                question: "CSS no upyog shu mate thay chhe?",
+                options: ["Web page nu style design karva", "Database manage karva", "Server configure karva", "Programming logic banava"],
+                answer: 0
+            },
+            {
+                question: "JavaScript shu chhe?",
+                options: ["Programming Language", "Database", "Operating System", "Compiler"],
+                answer: 0
+            }
+            // Add more questions here...
+        ];
+
+        function addQuestion() {
+            const question = document.getElementById("new-question").value.trim();
+            const opt0 = document.getElementById("opt0").value.trim();
+            const opt1 = document.getElementById("opt1").value.trim();
+            const opt2 = document.getElementById("opt2").value.trim();
+            const opt3 = document.getElementById("opt3").value.trim();
+            const correct = parseInt(document.getElementById("correct-answer").value);
+
+            if (!question || !opt0 || !opt1 || !opt2 || !opt3 || isNaN(correct) || correct < 0 || correct > 3) {
+                alert("Please fill all fields correctly!");
+                return;
+            }
+
+            const newQ = {
+                question: question,
+                options: [opt0, opt1, opt2, opt3],
+                answer: correct
+            };
+
+            quizData.push(newQ);
+            userAnswers.push(null);
+
+            // Save updated quizData to localStorage
+            localStorage.setItem('quizData', JSON.stringify(quizData));
+
+            document.getElementById("add-msg").innerText = "Question added successfully!";
+            document.getElementById("new-question").value = "";
+            document.getElementById("opt0").value = "";
+            document.getElementById("opt1").value = "";
+            document.getElementById("opt2").value = "";
+            document.getElementById("opt3").value = "";
+            document.getElementById("correct-answer").value = "";
+
+            // If first question, load it
+            if (quizData.length === 1) {
+                currentQuestion = 0;
+                loadQuestion();
+            }
+        }
+
+
+        quizData = JSON.parse(localStorage.getItem('quizData')) || [
+            {
+                question: "HTML nu full form shu chhe?",
+                options: ["Hyper Trainer Marking Language", "Hyper Text Markup Language", "High Text Marking Language", "Hyper Tool Multi Language"],
+                answer: 1
+            },
+            {
+                question: "CSS no upyog shu mate thay chhe?",
+                options: ["Web page nu style design karva", "Database manage karva", "Server configure karva", "Programming logic banava"],
+                answer: 0
+            },
+            {
+                question: "JavaScript shu chhe?",
+                options: ["Programming Language", "Database", "Operating System", "Compiler"],
+                answer: 0
+            }
+        ];
+
+
+
+
+        let currentQuestion = 0;
+        let userAnswers = new Array(quizData.length).fill(null);
+
+        const quizContainer = document.getElementById("quiz-container");
+
+        function loadQuestion() {
+            const q = quizData[currentQuestion];
+            quizContainer.innerHTML = `
+        <div class="question">Q${currentQuestion + 1}: ${q.question}</div>
+        <div class="options">
+            ${q.options.map((opt, i) => `
+                <label>
+                    <input type="radio" name="q" value="${i}" ${userAnswers[currentQuestion] === i ? "checked" : ""} ${quizSubmitted ? "disabled" : ""}> ${opt}
+                </label>
+            `).join("")}
+        </div>
+    `;
+
+            // Disable prev/next buttons if submitted
+            document.querySelector(".btns button:nth-child(1)").disabled = quizSubmitted; // Previous
+            document.querySelector(".btns button:nth-child(2)").disabled = quizSubmitted; // Next
+
+            // Show submit button only on the last question and if not submitted
+            const submitContainer = document.getElementById("submit-container");
+            if (!quizSubmitted && currentQuestion === quizData.length - 1) {
+                submitContainer.style.display = "block";
+            } else {
+                submitContainer.style.display = "none";
+            }
+
+            // If submitted, hide submit button anyway
+            if (quizSubmitted) {
+                submitContainer.style.display = "none";
+            }
+        }
+
+
+
+        function saveAnswer() {
+            const selected = document.querySelector('input[name="q"]:checked');
+            if (selected) {
+                userAnswers[currentQuestion] = parseInt(selected.value);
+            }
+        }
+
+        function nextQuestion() {
+            saveAnswer();
+            if (currentQuestion < quizData.length - 1) {
+                currentQuestion++;
+                loadQuestion();
+            }
+        }
+
+        function prevQuestion() {
+            saveAnswer();
+            if (currentQuestion > 0) {
+                currentQuestion--;
+                loadQuestion();
+            }
+        }
+
+        function submitQuiz() {
+            if (quizSubmitted) return;
+
+            saveAnswer();
+
+            let score = 0;
+            quizData.forEach((q, index) => {
+                if (userAnswers[index] === q.answer) {
+                    score++;
+                }
+            });
+
+            let percentage = (score / quizData.length) * 100;
+            document.getElementById("result").innerText = `Score: ${score}/${quizData.length} (${percentage.toFixed(2)}%)`;
+
+            quizSubmitted = true;
+            loadQuestion();
+
+            document.querySelector(".btns button:nth-child(1)").disabled = true;
+            document.querySelector(".btns button:nth-child(2)").disabled = true;
+
+            const student = JSON.parse(localStorage.getItem("currentStudent"));
+            if (student) {
+                let results = JSON.parse(localStorage.getItem("quizResults")) || [];
+                results.push({
+                    name: student.name,
+                    enroll: student.enroll,
+                    score: score,
+                    total: quizData.length,
+                    percentage: percentage.toFixed(2)
+                });
+                localStorage.setItem("quizResults", JSON.stringify(results));
+            }
+        }
+
+        // Load first question
+        loadQuestion();
+
+        // Timer Function
+        let timeLeft = 3600; // 2 minutes
+        const timerDisplay = document.getElementById("time");
+        const timerInterval = setInterval(() => {
+            let minutes = Math.floor(timeLeft / 60);
+            let seconds = timeLeft % 60;
+            timerDisplay.textContent = `${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                alert("Time is over! Submitting your quiz.");
+                submitQuiz();
+            }
+            timeLeft--;
+        }, 1000);
+
+        // Disable Right Click
+        document.addEventListener('contextmenu', e => e.preventDefault());
+
+        // Disable Copy, Cut, Paste
+        document.addEventListener('copy', e => e.preventDefault());
+        document.addEventListener('cut', e => e.preventDefault());
+        document.addEventListener('paste', e => e.preventDefault());
+
+        // Disable Print
+        window.addEventListener("keydown", function (e) {
+            if (e.ctrlKey && (e.key === "p" || e.key === "P")) {
+                e.preventDefault();
+                alert("Print option disabled!");
+            }
+        });
+
+        // Disable Inspect Element (F12, Ctrl+Shift+I)
+        document.addEventListener('keydown', function (e) {
+            if (e.keyCode === 123 || (e.ctrlKey && e.shiftKey && e.keyCode === 73)) {
+                e.preventDefault();
+            }
+        });
+
+        function showStudent() {
+            document.getElementById("student-panel").style.display = "none";
+            document.getElementById("teacher-panel").style.display = "none";
+            document.getElementById("login-panel").style.display = "block";
+        }
+
+
+        function authenticateTeacher() {
+            const password = prompt("Enter teacher password:");
+            if (password === "UPLHOD123") {  // You can change this to your preferred password
+                alert("Welcome, Teacher!");
+                document.getElementById("teacher-panel").style.display = "block";
+                document.getElementById("student-panel").style.display = "none";
+            } else {
+                alert("Incorrect password! Access denied.");
+            }
+        }
+
+        function viewRegistered() {
+            const students = JSON.parse(localStorage.getItem("students")) || [];
+            const list = students.map(s => `Enrollment: ${s.enroll}, Email: ${s.email}`).join("<br>");
+            document.getElementById("student-list").innerHTML = `<h3>Registered Students (${students.length}/70)</h3>${list}`;
+        }
+
+        function viewResults() {
+            const results = JSON.parse(localStorage.getItem("quizResults")) || [];
+            if (results.length === 0) {
+                document.getElementById("results-list").innerHTML = "<p>No quiz submissions yet.</p>";
+                return;
+            }
+
+            results.sort((a, b) => b.score - a.score); // Sort by score descending
+
+            const resultHTML = results.map(r => `
+        <div style="border:1px solid #ccc; padding:10px; margin:5px 0;">
+            <strong>Name:</strong> ${r.name} <br>
+            <strong>Enrollment:</strong> ${r.enroll} <br>
+            <strong>Score:</strong> ${r.score}/${r.total} (${r.percentage}%)
+        </div>
+    `).join("");
+
+            document.getElementById("results-list").innerHTML = `
+        <h3>Quiz Results (${results.length} submissions)</h3>
+        ${resultHTML}
+    `;
+        }
+
+
+        function downloadCSV() {
+            const results = JSON.parse(localStorage.getItem("quizResults")) || [];
+
+            if (results.length === 0) {
+                alert("No results available to download.");
+                return;
+            }
+
+            // Define CSV header
+            let csvContent = "Name,Enrollment,Score,Total,Percentage\n";
+
+            // Append each result as a new line
+            results.forEach(result => {
+                const row = `${result.name},${result.enroll},${result.score},${result.total},${result.percentage}`;
+                csvContent += row + "\n";
+            });
+
+            // Create a downloadable blob
+            const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+
+            // Create a temporary anchor tag
+            const link = document.createElement("a");
+            link.setAttribute("href", url);
+            link.setAttribute("download", "quiz_results.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+
+
+        // Tab switch detection - eliminate on first switch
+        document.addEventListener('visibilitychange', function () {
+            if (document.hidden && !quizSubmitted && document.getElementById("student-panel").style.display === "block") {
+                alert("❌ You switched tabs. You are disqualified!");
+                submitQuiz();
+            }
+        });
+
+        window.onload = () => {
+            document.getElementById("student-panel").style.display = "none";
+            document.getElementById("teacher-panel").style.display = "none";
+            document.getElementById("login-panel").style.display = "none";
+        };
+
+
+
+    </script>
+
+</body>
+
+</html>
